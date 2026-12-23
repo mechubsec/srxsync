@@ -20,6 +20,51 @@ detection, and per-target include lists.
 An optional Rust-backed NETCONF transport (`--transport rustez`, Python 3.12
 only) is available alongside the default PyEZ backend; see [Transports](#transports).
 
+## How to sync configurations across multiple Juniper SRX firewalls automatically
+
+srxsync copies chosen config sections from one master SRX to a list of separate
+SRX firewalls over NETCONF. That is a different job from `commit synchronize`
+(two routing engines in one chassis), chassis cluster (two nodes acting as one
+firewall) or MNHA config sync (two peers).
+
+```
+srxsync check --inventory inv.yaml --verbose
+srxsync push --inventory inv.yaml --merge --dry-run
+srxsync push --inventory inv.yaml --merge --commit-confirmed 5
+```
+
+Steps (the inventory format and credentials are in [Quickstart](#quickstart) and
+[Secrets](#secrets)):
+
+1. Install ([Install](#install)) and write `inv.yaml` with one `source` (the
+   master) and a `targets` list. Each target names the categories it receives in
+   its own `include:`.
+2. Export credentials for each host, outside the inventory file.
+3. `check` compares the master with every target inside the included scope and
+   reports `IN SYNC` or `DRIFT`; `--verbose` lists the differing paths. It exits
+   non-zero if any target drifts.
+4. `push --dry-run` connects to each target, builds the payload and reports a
+   per-host status and any zone warnings. It performs no `load` or `commit`.
+5. `push` loads the payload, runs `commit confirmed` with an N-minute timer
+   (default 5) and then confirms. `--merge` adds and updates; `--replace` also
+   removes siblings inside the synced subtrees, except zones, which are always
+   merged. One of the two is required.
+
+Scope and limits:
+
+- Categories live in `srxsync/data/categories.yaml`; see [Categories](#categories).
+  They cover address books, applications, policies, NAT, class of service and
+  zones, plus the `system` subtrees name-server, ntp, syslog, domain-name and
+  time-zone. Interfaces, routing-options, protocols, chassis and zone-to-interface
+  bindings are never synced.
+- There is no approval step. Review the `check` and `--dry-run` output before a
+  real push.
+- srxsync confirms the commit itself right after loading it, so the rollback timer
+  protects against a crash or lost connection in between, not against a bad config.
+  See [Safety](#safety).
+- Each target is handled independently; a failure on one is reported and, with the
+  default `--on-error continue`, does not stop the others.
+
 ## Install
 
 ```
@@ -118,23 +163,28 @@ Synced scope is defined in [`srxsync/data/categories.yaml`](srxsync/data/categor
 | `nat` | `security nat` |
 | `qos` | `class-of-service` |
 | `zones` | `security zones` (interfaces pruned — device-specific) |
+| `name-servers` | `system name-server` |
+| `ntp` | `system ntp` |
+| `syslog` | `system syslog` |
+| `domain-name` | `system domain-name` |
+| `time-zone` | `system time-zone` |
 
-**Excluded from sync:** `interfaces`, `routing-options`, `protocols`, `system`,
-`chassis`, and zone-to-interface bindings. These are device-specific and
+**Excluded from sync:** `interfaces`, `routing-options`, `protocols`, `chassis`,
+the rest of `system`, and zone-to-interface bindings. These are device-specific and
 never cross-synced.
 
 ### Adding a new category
 
-Adding NTP, SNMP, or anything else is a YAML edit, not a code change. Append
+Adding SNMP or anything else is a YAML edit, not a code change. Append
 to `srxsync/data/categories.yaml`:
 
 ```yaml
-ntp:
+snmp:
   paths:
-    - /configuration/system/ntp
+    - /configuration/snmp
 ```
 
-Then add `ntp` to the `include:` list of whichever targets should receive it.
+Then add `snmp` to the `include:` list of whichever targets should receive it.
 
 ## Zone translation
 
@@ -253,7 +303,7 @@ CLI → Orchestrator → (CategoryModel, DiffBuilder, DriftDetector, Transport)
   selected at runtime via `--transport`:
   - `PyEZTransport` (`transport/pyez.py`) — junos-eznc, default.
   - `RustezTransport` (`transport/rustez.py`) — Rust-backed via
-    [rustez](https://github.com/fastrevmd-lab/rustEZ) + rustnetconf,
+    [rustez](https://github.com/mechubsec/rustez) + rustnetconf,
     gated by the `[rust]` extra. Integration tests parametrize both
     backends so parity is enforced.
 - **Orchestrator** (`orchestrator.py`) — async semaphore-capped fanout,
@@ -315,5 +365,5 @@ Unless explicitly stated otherwise, contributions submitted for inclusion in thi
     <img src="docs/assets/mechub-mark-light.svg" width="28" alt="">
   </picture><br>
   <sub><code>a mechub project</code> · deterministic decides · the model explains · a human approves<br>
-  <a href="https://github.com/fastrevmd-lab">github.com/fastrevmd-lab</a></sub>
+  <a href="https://github.com/mechubsec">github.com/mechubsec</a></sub>
 </p>
