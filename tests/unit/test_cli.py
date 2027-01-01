@@ -127,7 +127,25 @@ def test_source_transport_error_is_printed_not_raised(monkeypatch, tmp_path, cap
 
     monkeypatch.setattr("srxsync.cli.Orchestrator.check", refuse)
     inventory = tmp_path / "inv.yaml"
-    inventory.write_text("source: {host: src, auth: {provider: env}}\n")
+    inventory.write_text(
+        "source: {host: src, auth: {provider: env}}\n"
+        "targets: [{host: dst, auth: {provider: env}, include: [policies]}]\n"
+    )
 
     assert main(["check", "--inventory", str(inventory)]) == 1
     assert "error: refusing src" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["0", "-1"])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["push", "--inventory", "i", "--merge", "--commit-confirmed"],
+        ["push", "--inventory", "i", "--merge", "--max-parallel"],
+        ["check", "--inventory", "i", "--max-parallel"],
+    ],
+)
+def test_counts_must_be_positive(argv, value, capsys):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args([*argv, value])
+    assert "must be 1 or greater" in capsys.readouterr().err
