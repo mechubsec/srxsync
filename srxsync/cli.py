@@ -15,6 +15,13 @@ from srxsync.results import DriftSummary, PushSummary
 from srxsync.transport import KNOWN_TRANSPORTS, TransportError, make_transport
 
 
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be 1 or greater, got {value}")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="srxsync")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -26,11 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--merge", dest="mode", action="store_const", const="merge")
     push.add_argument(
         "--commit-confirmed",
-        type=int,
+        type=_positive_int,
         default=5,
         help="minutes for commit-confirmed rollback timer (default: 5)",
     )
-    push.add_argument("--max-parallel", type=int, default=5)
+    push.add_argument("--max-parallel", type=_positive_int, default=5)
     push.add_argument("--on-error", choices=["continue", "abort"], default="continue")
     push.add_argument("--dry-run", action="store_true")
     push.add_argument(
@@ -43,7 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     check = sub.add_parser("check", help="detect drift between source and targets")
     check.add_argument("--inventory", required=True, type=Path)
     check.add_argument("--verbose", action="store_true")
-    check.add_argument("--max-parallel", type=int, default=5)
+    check.add_argument("--max-parallel", type=_positive_int, default=5)
     check.add_argument(
         "--transport",
         choices=list(KNOWN_TRANSPORTS),

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Stricter input validation. `--commit-confirmed` and `--max-parallel` must be
+  1 or greater. The inventory must list at least one target, and unknown keys,
+  duplicate keys, repeated target hosts and a target that is also the source
+  are now reported as errors.
+
 ## 0.1.0
 
 First tagged release.

@@ -85,3 +85,43 @@ def test_zone_map_entries_must_be_non_empty_strings(tmp_path, bad_map):
     inv_file.write_text(yaml.safe_dump(doc))
     with pytest.raises(InventoryError, match="zone_map entries must be non-empty strings"):
         load_inventory(inv_file, known_categories=KNOWN_CATEGORIES)
+
+
+SOURCE = "source: {host: m, auth: {provider: env}}\n"
+TARGET = "{host: t, auth: {provider: env}, include: [policies]}"
+
+
+@pytest.mark.parametrize(
+    ("document", "message"),
+    [
+        (SOURCE, "non-empty list"),
+        (SOURCE + "targets: []\n", "non-empty list"),
+        (SOURCE + "targets:\n", "non-empty list"),
+        (SOURCE + f"targets: [{TARGET}]\nextra: 1\n", "unknown keys"),
+        (SOURCE + f"targets: [{TARGET[:-1]}, zone-map: {{a: b}}}}]\n", "zone-map"),
+        (SOURCE.replace("env}}", "env}, include: [nat]}") + f"targets: [{TARGET}]", "include"),
+        (SOURCE + f"targets: [{TARGET.replace('env', 'env, pth: x')}]\n", "pth"),
+        (SOURCE + "targets: [t]\n", "target must be a mapping"),
+        (SOURCE + SOURCE + f"targets: [{TARGET}]\n", "duplicate key 'source'"),
+        (SOURCE + f"targets: [{TARGET[:-1]}, host: u}}]\n", "duplicate key 'host'"),
+        (SOURCE + f"targets: [{TARGET}, {TARGET.replace('host: t', 'host: T')}]\n", "more than"),
+        (SOURCE + f"targets: [{TARGET.replace('host: t', 'host: M')}]\n", "also the source"),
+    ],
+)
+def test_invalid_inventory_rejected(tmp_path, document, message):
+    inv_file = tmp_path / "inv.yaml"
+    inv_file.write_text(document)
+    with pytest.raises(InventoryError, match=message):
+        load_inventory(inv_file, known_categories=KNOWN_CATEGORIES)
+
+
+def test_yaml_anchors_and_merge_keys_still_load(tmp_path):
+    inv_file = tmp_path / "inv.yaml"
+    inv_file.write_text(
+        "source: {host: m, auth: &auth {provider: env}}\n"
+        "targets:\n"
+        "  - &base {host: a, auth: *auth, include: [policies]}\n"
+        "  - {<<: *base, host: b}\n"
+    )
+    inv = load_inventory(inv_file, known_categories=KNOWN_CATEGORIES)
+    assert [target.host for target in inv.targets] == ["a", "b"]
