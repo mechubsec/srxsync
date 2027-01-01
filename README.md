@@ -83,7 +83,9 @@ pip install -e .[rust]      # rustez NETCONF backend (Python 3.12 only; --transp
 ```
 
 Python 3.11+ required. The `[rust]` extra needs Python 3.12 exactly on x86_64
-Linux: rustez ships only those wheels.
+Linux: rustez ships only those wheels. Create the virtualenv with
+`python3.12 -m venv .venv` for it; on another Python version pip skips `rustez`
+without an error.
 
 ### Install with your agent
 

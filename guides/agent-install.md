@@ -150,6 +150,18 @@ python3 -m venv ~/.local/share/srxsync/venv
 ~/.local/share/srxsync/venv/bin/srxsync --help
 ```
 
+**With `[rust]`, create the virtualenv with Python 3.12 instead**, replacing the
+first command with `python3.12 -m venv ~/.local/share/srxsync/venv`. On any
+other version pip skips `rustez` without an error. If `python3.12` is absent,
+tell the user and let them choose: install it themselves, have you run
+`uv venv --python 3.12 --seed ~/.local/share/srxsync/venv` (if `uv` is already
+installed; it may download a Python), or use `pyez` without the extra. After
+installing, confirm the extra is there, and stop if this fails:
+
+```bash
+~/.local/share/srxsync/venv/bin/python -c "import rustez"
+```
+
 Write the approved files and check their modes. Then ask the user to add the
 host key of the source and of the lab target themselves, using each host name
 exactly as in the inventory, and to compare each fingerprint with the device's
