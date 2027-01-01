@@ -29,7 +29,16 @@ def build_parser() -> argparse.ArgumentParser:
     push = sub.add_parser("push", help="sync config from source to targets")
     push.add_argument("--inventory", required=True, type=Path)
     mode = push.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--replace", dest="mode", action="store_const", const="replace")
+    mode.add_argument(
+        "--replace",
+        dest="mode",
+        action="store_const",
+        const="replace",
+        help=(
+            "replace synced subtrees; config at a path the master lacks, and target-only "
+            "name servers or address books, may stay (not yet verified on a device)"
+        ),
+    )
     mode.add_argument("--merge", dest="mode", action="store_const", const="merge")
     push.add_argument(
         "--commit-confirmed",
@@ -39,7 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     push.add_argument("--max-parallel", type=_positive_int, default=5)
     push.add_argument("--on-error", choices=["continue", "abort"], default="continue")
-    push.add_argument("--dry-run", action="store_true")
+    push.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="do not load or commit; print per-host status and warnings only",
+    )
     push.add_argument(
         "--transport",
         choices=list(KNOWN_TRANSPORTS),
@@ -49,7 +62,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     check = sub.add_parser("check", help="detect drift between source and targets")
     check.add_argument("--inventory", required=True, type=Path)
-    check.add_argument("--verbose", action="store_true")
+    check.add_argument(
+        "--verbose",
+        action="store_true",
+        help="list each differing config path on its own line",
+    )
     check.add_argument("--max-parallel", type=_positive_int, default=5)
     check.add_argument(
         "--transport",
