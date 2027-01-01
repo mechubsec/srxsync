@@ -14,4 +14,8 @@ First tagged release.
 - Transports: `pyez` (default) and `rustez` (`[rust]` extra, Python 3.12).
 - Agent-guided install: [guides/agent-install.md](guides/agent-install.md).
 
-Known limitations: SSH host keys are not verified; NETCONF port 830 is fixed.
+- SSH host keys are verified against `known_hosts` by both transports; unknown
+  or changed keys are refused.
+
+Known limitations: NETCONF port 830 is fixed. The `rustez` transport (0.20.2)
+has not been verified on hardware.

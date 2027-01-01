@@ -23,6 +23,9 @@ does not authorize you to contact a device or change one.
   `stat -c %a <file>` (macOS: `stat -f %Lp <file>`) and refuse to continue if
   one is wider.
 - Put no secrets in your MCP or agent config.
+- Never add, change, or remove `known_hosts` entries, run `ssh-keyscan` into it,
+  or answer an SSH fingerprint prompt. Accepting a host key is the user's
+  decision.
 - Do not pipe anything from curl into a shell, and never `pip install srxsync`
   by name: install only from the clone below.
 
@@ -68,8 +71,10 @@ user:
   removes siblings inside synced subtrees (zones are always merged).
 - **Device locks:** `check` and `--dry-run` change nothing, but they take an
   exclusive configuration lock on each device while reading.
-- **SSH host keys are not verified** by either transport. Run srxsync only over
-  a management network the user trusts.
+- **SSH host keys** are verified against `~/.ssh/known_hosts`; unknown or
+  changed keys are refused (see [SSH host keys](../README.md#ssh-host-keys)).
+  If `srxsync/transport/pyez.py` in the clone does not set
+  `hostkey_verify=True`, stop.
 
 Stop if anything in the clone differs from this or looks unexpected.
 
@@ -97,7 +102,8 @@ Wait for answers to all of these:
    `zones`, `name-servers`, `ntp`, `syslog`, `domain-name`, `time-zone`
    (see [Categories](../README.md#categories)). Also any `zone_map`.
 6. Whether they need the `rustez` transport (extra `[rust]`, Python 3.12
-   exactly). The default `pyez` needs no extra.
+   exactly, x86_64 Linux). The default `pyez` needs no extra and is the one to
+   use for the first run: rustez 0.20.2 is not yet verified on hardware.
 
 ## 5. Confirm
 
@@ -144,7 +150,16 @@ python3 -m venv ~/.local/share/srxsync/venv
 ~/.local/share/srxsync/venv/bin/srxsync --help
 ```
 
-Write the approved files and check their modes. Then, after the user approves
+Write the approved files and check their modes. Then ask the user to add the
+host key of the source and of the lab target themselves, using each host name
+exactly as in the inventory, and to compare each fingerprint with the device's
+own over a trusted channel:
+
+```bash
+ssh -p 830 <user>@<host> -s netconf
+```
+
+After the user approves
 contacting the lab devices, run the drift check (`env` users: `source
 ~/.config/srxsync/srxsync.env &&` first, in the same shell):
 
