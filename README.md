@@ -85,6 +85,16 @@ pip install -e .[rust]      # rustez NETCONF backend (Python 3.12 only; --transp
 Python 3.11+ required. The `[rust]` extra needs Python 3.12 exactly on x86_64
 Linux: rustez ships only those wheels.
 
+### Install with your agent
+
+Paste this into your coding agent:
+
+```text
+Install srxsync from https://github.com/mechubsec/srxsync by following guides/agent-install.md in its latest release tag. Check what it needs and what it will change before installing, ask me where to run it and what it can access, and show me every command before you run it.
+```
+
+The agent follows [Agent-guided install](guides/agent-install.md).
+
 ## Quickstart
 
 1. Write an inventory file (`inv.yaml`):

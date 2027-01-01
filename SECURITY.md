@@ -43,5 +43,4 @@ boundary, not a hard wall.
 
 ## Supported versions
 
-srxsync does not yet have tagged releases; security fixes are made against
-`master`.
+Security fixes are made against `master` and ship in the next tagged release.
