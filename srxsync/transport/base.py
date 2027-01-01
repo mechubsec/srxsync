@@ -12,6 +12,16 @@ class TransportError(Exception):
     """Raised when a transport operation fails."""
 
 
+def host_key_error(host: str, port: int) -> str:
+    """Message for a device whose SSH host key is unknown or has changed."""
+    return (
+        f"refusing {host}: SSH host key is not in ~/.ssh/known_hosts, or has changed. "
+        f"To add it: run 'ssh -p {port} <user>@{host} -s netconf', compare the fingerprint "
+        f"with the device's over a trusted channel, then accept. If the key changed and that "
+        f"is expected, first run: ssh-keygen -R '[{host}]:{port}'"
+    )
+
+
 class Transport(ABC):
     @abstractmethod
     def connect(

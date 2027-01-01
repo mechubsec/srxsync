@@ -14,13 +14,14 @@ in close() mirrors PyEZTransport.
 from __future__ import annotations
 
 import contextlib
+import os
 from typing import Literal
 
 from lxml import etree
 from rustez import Config, Device
 from rustez.exceptions import RustEzError
 
-from srxsync.transport.base import Transport, TransportError
+from srxsync.transport.base import Transport, TransportError, host_key_error
 
 # Catch the rustez base class, not an enumerated subset: RpcTimeoutError,
 # SessionExpiredError, ChannelClosedError etc. must also be wrapped, or they
@@ -55,12 +56,17 @@ class RustezTransport(Transport):
                 passwd=password or "",
                 port=port,
                 ssh_private_key_file=ssh_key,
+                host_key_known_hosts=os.path.expanduser("~/.ssh/known_hosts"),
             )
             self._dev.open(gather_facts=False)
             self._cfg = Config(self._dev)
             self._cfg.lock()
             self._locked = True
         except _RUSTEZ_ERRORS as exc:
+            # rustez has no typed host key error; match rustnetconf's messages.
+            text = str(exc)
+            if "known_hosts" in text or "host key mismatch" in text:
+                raise TransportError(host_key_error(host, port)) from exc
             raise TransportError(f"connect failed for {host}: {_reason(exc)}") from exc
 
     def close(self) -> None:
@@ -101,6 +107,12 @@ class RustezTransport(Transport):
         if self._dev is None or self._cfg is None:
             raise TransportError("not connected")
         try:
+            # A chassis cluster needs a private database or the load can silently
+            # do nothing. rustez 0.20.2 no longer detects clusters when the reply
+            # wrapper carries an xmlns attribute, so detect and open it here.
+            info = self._dev.rpc.raw_xml("<get-system-information/>")
+            if etree.QName(info).localname == "multi-routing-engine-results":
+                self._cfg.open_configuration("private")
             self._cfg.load(etree.tostring(xml).decode(), format="xml", action=mode)
         except _RUSTEZ_ERRORS as exc:
             raise TransportError(f"load failed on {self._host}: {_reason(exc)}") from exc

@@ -82,8 +82,8 @@ pip install -e .[vault]     # HashiCorp Vault secret provider
 pip install -e .[rust]      # rustez NETCONF backend (Python 3.12 only; --transport rustez)
 ```
 
-Python 3.11+ required (Python 3.12 exactly for the `[rust]` extra — rustez
-ships cp312 wheels only).
+Python 3.11+ required. The `[rust]` extra needs Python 3.12 exactly on x86_64
+Linux: rustez ships only those wheels.
 
 ## Quickstart
 
@@ -118,13 +118,15 @@ ships cp312 wheels only).
     # repeat per target host
     ```
 
-3. Check first:
+3. Add each device's [SSH host key](#ssh-host-keys) to `~/.ssh/known_hosts`.
+
+4. Check first:
 
     ```
     srxsync check --inventory inv.yaml --verbose
     ```
 
-4. Push (always commit-confirmed by default):
+5. Push (always commit-confirmed by default):
 
     ```
     srxsync push --inventory inv.yaml --merge --commit-confirmed 5
@@ -149,7 +151,7 @@ srxsync check --inventory inv.yaml [--verbose] [--transport {pyez,rustez}]
 | `--on-error continue\|abort` | On a per-target failure, continue (exit non-zero at end) or cancel remaining work. Default: continue. |
 | `--dry-run` | Fetch source + compute per-target payload, print what would change, do not load or commit. |
 | `--verbose` (check only) | Show per-category XML diff for drifted targets. |
-| `--transport {pyez,rustez}` | NETCONF backend. `pyez` (default) is junos-eznc; `rustez` is the Rust-backed client (install with `pip install -e .[rust]`). Both produce identical results; `rustez` is faster for large fleets. |
+| `--transport {pyez,rustez}` | NETCONF backend. `pyez` (default) is junos-eznc; `rustez` is the Rust-backed client (install with `pip install -e .[rust]`). `rustez` 0.20.2 is [not yet verified on hardware](#transports). |
 
 Exit 0 only when every target succeeded (push) or is in sync (check).
 
@@ -241,6 +243,32 @@ Example env-var wiring for `srx-a.example.net`:
 export SRX_USER_SRX_A_EXAMPLE_NET=srxsync
 export SRX_SSH_KEY_SRX_A_EXAMPLE_NET=~/.ssh/id_ed25519
 ```
+
+## SSH host keys
+
+srxsync verifies every device's SSH host key, source and targets alike, with
+both transports, and refuses a device whose key is unknown or has changed.
+There is no opt-out. Keys are read from `~/.ssh/known_hosts`;
+`/etc/ssh/ssh_known_hosts` is not read.
+
+To add a device, connect once, using the host name exactly as it appears in the
+inventory:
+
+```
+ssh -p 830 <user>@<host> -s netconf
+```
+
+Compare the fingerprint shown with the device's own, over a trusted channel such
+as its console, before answering `yes`. If a key changed and you expected it,
+remove the old one first with `ssh-keygen -R '[<host>]:830'`.
+
+Differences between the transports:
+
+- `pyez` also honours a `UserKnownHostsFile` set for the host in
+  `~/.ssh/config`. It cannot parse `@revoked` or `@cert-authority` lines: if the
+  file has one, every connection is refused.
+- `rustez` reads only `~/.ssh/known_hosts`. It refuses `@revoked` keys and does
+  not support `@cert-authority`.
 
 ## Safety
 
@@ -339,9 +367,9 @@ same `Transport` interface, selected with `--transport {pyez,rustez}`:
   `python_version == "3.12"`, not `>=`, so it stays a no-op resolver skip on
   newer interpreters instead of a failed source build); install with
   `pip install -e .[rust,dev]`.
-  The extra is capped at `rustez>=0.8.4,<0.9`, the line parity was
-  lab-verified on. Validated against PyEZ by a canonical-XML parity test and
-  the parametrized lab suite.
+  The extra pins `rustez==0.20.2`. Its fetch parity and push path have **not**
+  been run against hardware: the earlier lab verification was of the 0.8 line.
+  Unit tests check the RPCs it sends against a fake NETCONF server.
 
 **Locking is aligned across backends.** Both PyEZ and rustez take an
 exclusive config lock at `connect()` and hold it until `close()`, so `check`
