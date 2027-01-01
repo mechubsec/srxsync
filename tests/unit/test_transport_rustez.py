@@ -51,6 +51,11 @@ def _raise(exc: Exception) -> Any:
     return _fn
 
 
+def _standalone_device() -> types.SimpleNamespace:
+    info = etree.Element("system-information")
+    return types.SimpleNamespace(rpc=types.SimpleNamespace(raw_xml=lambda _xml: info))
+
+
 @pytest.fixture
 def rustez_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
     pkg = types.ModuleType("rustez")
@@ -76,7 +81,8 @@ def rustez_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]
     import srxsync.transport.rustez as mod
 
     yield mod
-    monkeypatch.delitem(sys.modules, "srxsync.transport.rustez", raising=False)
+    # pop, not monkeypatch.delitem: the latter would restore the stub-bound module at teardown.
+    sys.modules.pop("srxsync.transport.rustez", None)
 
 
 def test_connect_error_text_is_not_leaked(
@@ -131,7 +137,7 @@ def test_load_does_not_relock(rustez_module: types.ModuleType) -> None:
     device."""
     tx = rustez_module.RustezTransport()
     calls: list[str] = []
-    tx._dev = types.SimpleNamespace()
+    tx._dev = _standalone_device()
     tx._cfg = types.SimpleNamespace(
         lock=lambda: calls.append("lock"), load=lambda *a, **kw: calls.append("load")
     )
@@ -145,7 +151,10 @@ def test_load_does_not_relock(rustez_module: types.ModuleType) -> None:
 def test_load_and_fetch_errors_are_sanitized(rustez_module: types.ModuleType) -> None:
     tx = rustez_module.RustezTransport()
     tx._dev = types.SimpleNamespace(
-        rpc=types.SimpleNamespace(get_config=_raise(_RpcError(SECRET_TEXT)))
+        rpc=types.SimpleNamespace(
+            get_config=_raise(_RpcError(SECRET_TEXT)),
+            raw_xml=lambda _xml: etree.Element("system-information"),
+        )
     )
     with pytest.raises(TransportError) as info:
         tx.fetch(["/configuration/system/ntp"])

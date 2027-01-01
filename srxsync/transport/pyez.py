@@ -12,8 +12,10 @@ from jnpr.junos.exception import (
 )
 from jnpr.junos.utils.config import Config
 from lxml import etree
+from ncclient.transport.errors import SSHUnknownHostError
+from paramiko.hostkeys import InvalidHostKey
 
-from srxsync.transport.base import Transport, TransportError
+from srxsync.transport.base import Transport, TransportError, host_key_error
 
 
 class PyEZTransport(Transport):
@@ -38,12 +40,21 @@ class PyEZTransport(Transport):
                 ssh_private_key_file=ssh_key,
                 port=port,
                 normalize=True,
+                hostkey_verify=True,
             )
             self._dev.open()
             self._cfg = Config(self._dev, mode="exclusive")
             self._cfg.lock()
             self._locked = True
         except (ConnectError, RpcError) as e:
+            # PyEZ wraps ncclient's error in a generic ConnectError; the cause is the context.
+            if isinstance(e.__context__, SSHUnknownHostError):
+                raise TransportError(host_key_error(host, port)) from e
+            if isinstance(e.__context__, InvalidHostKey):
+                raise TransportError(
+                    f"refusing {host}: cannot check its host key, ~/.ssh/known_hosts has a line "
+                    "PyEZ cannot parse (for example @revoked or @cert-authority)"
+                ) from e
             raise TransportError(f"connect failed for {host}: {_reason(e)}") from e
 
     def fetch(self, paths: list[str]) -> etree._Element:

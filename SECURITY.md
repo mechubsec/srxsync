@@ -29,6 +29,8 @@ security issues, not ordinary bugs:
 - **Credential-provider weaknesses.** Issues in `srxsync/secrets/` (env,
   netrc, keyring, Vault providers) that could leak, log, or mishandle
   device credentials.
+- **Host key verification.** Any path that connects to a device whose SSH host
+  key is unknown or changed.
 - **Bypassing safety rails.** Any way to skip or defeat `--commit-confirmed`
   or `--dry-run` such that a dry run performs a real push, or a
   commit-confirmed push becomes an unconfirmed one.

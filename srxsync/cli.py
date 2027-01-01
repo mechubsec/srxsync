@@ -12,7 +12,7 @@ from srxsync.categories import CategoryModel
 from srxsync.inventory import InventoryError, load_inventory
 from srxsync.orchestrator import Orchestrator, RunConfig
 from srxsync.results import DriftSummary, PushSummary
-from srxsync.transport import KNOWN_TRANSPORTS, make_transport
+from srxsync.transport import KNOWN_TRANSPORTS, TransportError, make_transport
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -72,7 +72,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     orch = Orchestrator(inventory=inventory, categories=categories, transport_factory=transport_cls)
+    try:
+        return _run(args, orch)
+    except TransportError as e:
+        # Only the source fetch escapes: per-target failures are caught by the orchestrator.
+        print(f"error: {e}", file=sys.stderr)
+        return 1
 
+
+def _run(args: argparse.Namespace, orch: Orchestrator) -> int:
     if args.command == "push":
         cfg = RunConfig(
             mode=args.mode,

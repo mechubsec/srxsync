@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from srxsync.cli import _print_drift_summary, _print_push_summary, build_parser
+from srxsync.cli import _print_drift_summary, _print_push_summary, build_parser, main
 from srxsync.results import DriftLine, DriftSummary, PushSummary, TargetResult
+from srxsync.transport import TransportError
 
 
 def test_push_requires_mode():
@@ -116,3 +117,17 @@ def test_drift_summary_prints_warnings_to_stderr(capsys):
     )
     _print_drift_summary(summary, verbose=False)
     assert "WARNING srx-a: zone APPS exists" in capsys.readouterr().err
+
+
+def test_source_transport_error_is_printed_not_raised(monkeypatch, tmp_path, capsys):
+    """A refused source host key must reach the user as one message, not a traceback."""
+
+    async def refuse(self, max_parallel):
+        raise TransportError("refusing src: SSH host key")
+
+    monkeypatch.setattr("srxsync.cli.Orchestrator.check", refuse)
+    inventory = tmp_path / "inv.yaml"
+    inventory.write_text("source: {host: src, auth: {provider: env}}\n")
+
+    assert main(["check", "--inventory", str(inventory)]) == 1
+    assert "error: refusing src" in capsys.readouterr().err
