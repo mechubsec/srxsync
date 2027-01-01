@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - Stricter input validation. `--commit-confirmed` and `--max-parallel` must be
   1 or greater. The inventory must list at least one target, and unknown keys,

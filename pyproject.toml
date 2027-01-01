@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "srxsync"
-version = "0.1.0"
+version = "0.1.1"
 description = "Sync Juniper SRX configuration from a master to a fleet of targets"
 license = "MIT"
 license-files = ["LICENSE"]
