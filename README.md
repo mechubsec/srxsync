@@ -49,7 +49,8 @@ Steps (the inventory format and credentials are in [Quickstart](#quickstart) and
 5. `push` loads the payload, runs `commit confirmed` with an N-minute timer
    (default 5) and then confirms. `--merge` adds and updates; `--replace` also
    removes siblings inside the synced subtrees, except zones, which are always
-   merged. One of the two is required.
+   merged. One of the two is required. `--replace` has
+   [limits](#what---replace-may-leave-behind).
 
 Scope and limits:
 
@@ -157,15 +158,27 @@ srxsync check --inventory inv.yaml [--verbose] [--transport {pyez,rustez}]
 
 | Flag | Meaning |
 |---|---|
-| `--replace` / `--merge` | Mutually exclusive. `--replace` annotates each category root with `replace="replace"` so Junos wipes slave-specific siblings within synced subtrees. `--merge` only adds/updates. Security zones are always merged, never replaced. |
+| `--replace` / `--merge` | Mutually exclusive. `--replace` annotates each category root with `replace="replace"` so Junos wipes slave-specific siblings within synced subtrees, with [limits](#what---replace-may-leave-behind). `--merge` only adds/updates. Security zones are always merged, never replaced. |
 | `--commit-confirmed N` | Commit with an N-minute auto-rollback timer; srxsync calls `commit` again to seal. Default: 5. |
 | `--max-parallel N` | Concurrent target workers. Default: 5. |
 | `--on-error continue\|abort` | On a per-target failure, continue (exit non-zero at end) or cancel remaining work. Default: continue. |
-| `--dry-run` | Fetch source + compute per-target payload, print what would change, do not load or commit. |
-| `--verbose` (check only) | Show per-category XML diff for drifted targets. |
+| `--dry-run` | Fetch source, compute each target's payload and do not load or commit. Prints per-host status and warnings, not the payload or what would change. |
+| `--verbose` (check only) | Also list each differing config path of a drifted target on its own line. No XML diff is shown. |
 | `--transport {pyez,rustez}` | NETCONF backend. `pyez` (default) is junos-eznc; `rustez` is the Rust-backed client (install with `pip install -e .[rust]`). `rustez` 0.20.2 is [not yet verified on hardware](#transports). |
 
 Exit 0 only when every target succeeded (push) or is in sync (check).
+
+### What `--replace` may leave behind
+
+This comes from reading the code and has **not yet been verified on a device**.
+
+- If the master has nothing at a synced path (for example no `security nat` at
+  all), nothing is sent for it, so the target keeps what it has there.
+- `system name-server` and `security address-book` are lists, and only the
+  master's entries are marked for replacement. A name server or a named address
+  book that exists only on the target may stay.
+
+Run `check` after a push to see what still differs.
 
 ## Categories
 

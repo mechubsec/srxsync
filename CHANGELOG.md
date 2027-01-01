@@ -6,6 +6,8 @@
   1 or greater. The inventory must list at least one target, and unknown keys,
   duplicate keys, repeated target hosts and a target that is also the source
   are now reported as errors.
+- Documentation and help text now describe what `--replace` may leave on a
+  target, and what `check --verbose` and `push --dry-run` print.
 
 ## 0.1.0
 

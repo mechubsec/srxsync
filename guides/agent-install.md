@@ -68,7 +68,8 @@ user:
 - **Safety:** `push` loads config, runs `commit confirmed` (default 5 minutes)
   and then confirms it itself. The timer covers a crash or lost connection in
   between, **not** a bad config. There is no approval step. `--replace` also
-  removes siblings inside synced subtrees (zones are always merged).
+  removes siblings inside synced subtrees (zones are always merged), with
+  [limits](../README.md#what---replace-may-leave-behind).
 - **Device locks:** `check` and `--dry-run` change nothing, but they take an
   exclusive configuration lock on each device while reading.
 - **SSH host keys** are verified against `~/.ssh/known_hosts`; unknown or
